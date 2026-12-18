@@ -15,7 +15,7 @@ import (
 	"github.com/yetone/magpie/internal/wslrun"
 )
 
-// A Claude run is Claude Code's interactive mode on macOS, Linux and
+// A Claude run uses interactive mode on macOS, Linux, Android and
 // Windows, for this machine's Claude Code, unless the user turned it off
 // or the run needs what only -p takes.
 func TestClaudeTUIChosen(t *testing.T) {
@@ -27,14 +27,14 @@ func TestClaudeTUIChosen(t *testing.T) {
 	text := func(s string) []Message {
 		return []Message{{Role: "user", Parts: []Part{{Kind: Text, Text: s}}}}
 	}
-	on := runtime.GOOS == "darwin" || runtime.GOOS == "linux" || runtime.GOOS == "windows"
+	on := claudeTUIOS(runtime.GOOS)
 	cases := []struct {
 		name   string
 		req    *Request
 		binary claudeCLI
 		print  bool
 		want   bool
-		why    string // what is logged, on macOS, Linux and Windows
+		why    string // what is logged on an OS with a terminal
 	}{
 		{"a plain turn", &Request{Messages: text("hi")}, here, false, on, ""},
 		{"turned off", &Request{Messages: text("hi")}, here, true, false, "the interactive mode is turned off"},
@@ -63,27 +63,35 @@ func TestClaudeTUIChosen(t *testing.T) {
 	}
 }
 
-func TestClaudePrintModeOnAndroid(t *testing.T) {
-	original := settings.Load()
-	t.Cleanup(func() { _ = settings.Save(original) })
+// Android (Termux) runs the interactive mode in a pty as Linux does, and
+// -p when the user picks it; a system claudetui has no terminal for is
+// refused unless -p is picked.
+func TestClaudeModeOnAndroid(t *testing.T) {
+	fresh(t) // a HOME of its own: the settings saved here go with it
 	wasRunning := claudeTUIRuns
 	claudeTUIRuns = true
 	t.Cleanup(func() { claudeTUIRuns = wasRunning })
 	binary := claudeCLI{path: "/data/data/com.termux/files/usr/bin/claude"}
 	for _, test := range []struct {
+		goos      string
 		printMode bool
 		want      string
 	}{
-		{false, "os"},
-		{true, "off"},
+		{"darwin", false, ""},
+		{"linux", false, ""},
+		{"windows", false, ""},
+		{"android", false, ""},
+		{"android", true, "off"},
+		{"freebsd", false, "os"},
+		{"freebsd", true, "off"},
 	} {
 		current := settings.Load()
 		current.ClaudePrintMode = test.printMode
 		if err := settings.Save(current); err != nil {
 			t.Fatal(err)
 		}
-		if got, _ := claudeMachineWhyForOS(binary, "android"); got != test.want {
-			t.Errorf("Android with print mode %v: got %q, want %q", test.printMode, got, test.want)
+		if got, _ := claudeMachineWhyForOS(binary, test.goos); got != test.want {
+			t.Errorf("%s with print mode %v: got %q, want %q", test.goos, test.printMode, got, test.want)
 		}
 	}
 }
@@ -205,7 +213,7 @@ func TestClaudeTUIWSL(t *testing.T) {
 // The provider page's codes for why every run is -p: the setting, none
 // found; "" for the TUI, a WSL Claude Code whose home is unknown too.
 func TestClaudeMachineWhy(t *testing.T) {
-	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+	if !claudeTUIOS(runtime.GOOS) {
 		t.Skip("no interactive mode on " + runtime.GOOS)
 	}
 	was := settings.Load()

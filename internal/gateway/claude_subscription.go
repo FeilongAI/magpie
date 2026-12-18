@@ -1759,7 +1759,7 @@ var claudeTUIRuns = true
 // request, its entrypoint sdk-cli, at about twice the interactive mode's
 // (anthropics/claude-code#97074), and a -p run starts without the
 // interactive mode's cache. On unless the user turned it off
-// (ClaudePrintMode), on macOS, Linux and Windows, Claude Code in WSL too
+// (ClaudePrintMode), on macOS, Linux, Android and Windows, including WSL
 // (its home known, so its transcripts are found); not for what only -p
 // takes: safeguards and a client's cache marks (control requests and an
 // extra body), a JSON schema, and images by URL. With it on, such a run is
@@ -1809,6 +1809,17 @@ func claudeMachineWhy(binary claudeCLI) (code, why string) {
 	return claudeMachineWhyForOS(binary, runtime.GOOS)
 }
 
+// claudeTUIOS is whether claudetui has a terminal for Claude Code on goos:
+// a pty on macOS and Linux (Android is Linux to the build, and Termux's
+// /dev/ptmx is the one its own terminal runs on), ConPTY on Windows.
+func claudeTUIOS(goos string) bool {
+	switch goos {
+	case "darwin", "linux", "android", "windows":
+		return true
+	}
+	return false
+}
+
 func claudeMachineWhyForOS(binary claudeCLI, goos string) (code, why string) {
 	printMode := settings.Shared().ClaudePrintMode
 	for _, c := range []struct {
@@ -1816,7 +1827,7 @@ func claudeMachineWhyForOS(binary claudeCLI, goos string) (code, why string) {
 		code, why string
 	}{
 		{!claudeTUIRuns, "no-shim", "no shim"},
-		{!printMode && goos != "darwin" && goos != "linux" && goos != "windows", "os", goos},
+		{!printMode && !claudeTUIOS(goos), "os", goos},
 		{binary.wsl == nil && binary.path == "", "missing", "no Claude Code path"},
 		{printMode, "off", "the interactive mode is turned off"},
 	} {

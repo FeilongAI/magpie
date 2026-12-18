@@ -396,7 +396,7 @@ started a new Claude Code told the whole conversation (#1546).
 
 ## Claude Code's interactive mode (`claudePrintMode`)
 
-By default a run on macOS, Linux and Windows is Claude Code's
+By default a run on macOS, Linux, Android and Windows is Claude Code's
 interactive mode, not `claude -p`. Anthropic counts a request by its
 entrypoint, and a `-p` run's `sdk-cli` costs about twice the plan's allowance of the interactive
 mode's `cli` (anthropics/claude-code#97074). The run is the real
@@ -809,9 +809,11 @@ words avoid "Models" just before the error's type: "Models ›
 Replies…\",\"type\":\"invalid_request_error" read as a model not served
 (`provider.ModelUnserved`), which made the 400 retryable again. That is
 when (`claudeTUI`, `claudeMachineWhy`) this computer has no Claude Code
-path or interactive mode is enabled on a platform without an interactive helper.
-On Android, selecting `claude -p` lets the gateway use the Termux installation
-without the interactive helper. Nothing a request asks is refused
+path or the selected interactive mode has no terminal on this OS
+(`claudeTUIOS`). Selecting `claude -p` skips the terminal check, not
+the check for Claude Code itself. On Android (Termux), Go includes
+Linux's [pty driver](../../internal/tuidrive/pty_linux.go), which opens
+`/dev/ptmx`. Nothing a request asks is refused
 any more (`claudePrint` keeps an image known by its URL, which
 `serveClaudeSubscription` has downloaded before any run, below).
 
